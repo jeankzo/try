@@ -1,0 +1,9 @@
+.gradle/
+build/
+.kotlin/
+.idea/
+*.iml
+local.properties
+# Clé de signature : ne jamais la publier
+/signature/
+__pycache__/
