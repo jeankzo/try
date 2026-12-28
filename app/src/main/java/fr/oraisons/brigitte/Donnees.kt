@@ -11,10 +11,10 @@ import java.io.File
 import java.time.LocalDate
 
 enum class Voix(val id: String, val nom: String, val description: String) {
-    SIWIS("siwis", "Claire", "Voix féminine"),
-    JESSICA("jessica", "Anne", "Voix féminine"),
-    GILLES("gilles", "Paul", "Voix masculine"),
-    PIERRE("pierre", "Jean", "Voix masculine"),
+    CECILE("cecile", "Cécile", "Voix féminine claire"),
+    HELENE("helene", "Hélène", "Voix féminine plus grave"),
+    ETIENNE("etienne", "Étienne", "Voix masculine"),
+    BENOIT("benoit", "Benoît", "Voix masculine grave et lente"),
 }
 
 enum class Apparence(val nom: String) { SYSTEME("Comme le téléphone"), CLAIR("Clair"), SOMBRE("Sombre") }
@@ -22,7 +22,7 @@ enum class Apparence(val nom: String) { SYSTEME("Comme le téléphone"), CLAIR("
 data class Etat(
     val variante: Variante? = null,
     val parcours: Map<Variante, Parcours> = emptyMap(),
-    val voix: Voix = Voix.SIWIS,
+    val voix: Voix = Voix.CECILE,
     val vitesse: Float = 1f,
     val tailleTexte: Int = 20,
     val feminin: Boolean = true,
@@ -64,7 +64,7 @@ data class Etat(
             require(variante == null || variante in parcours)
             return Etat(
                 variante, parcours,
-                Voix.entries.find { it.name == o.optString("voix") } ?: Voix.SIWIS,
+                Voix.entries.find { it.name == o.optString("voix") } ?: Voix.CECILE,
                 o.optDouble("vitesse", 1.0).toFloat().coerceIn(VITESSE_MIN, VITESSE_MAX),
                 o.optInt("tailleTexte", 20).coerceIn(16, 34),
                 o.optBoolean("feminin", true),

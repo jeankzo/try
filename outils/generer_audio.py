@@ -17,7 +17,12 @@ from pathlib import Path
 RACINE = Path(__file__).resolve().parent.parent
 ASSETS = RACINE / "app/src/main/assets"
 # identifiant dans l'application : voix de référence CML-TTS
-VOIX = {}
+VOIX = {
+    "cecile": "3267_1902_000075-0001",
+    "helene": "6318_7016_000027-0002",
+    "etienne": "4482_3103_000063-0001",
+    "benoit": "9834_9697_000150-0003",
+}
 FREQUENCE = 24000
 SILENCE_PARAGRAPHE, SILENCE_FIN = 0.9, 1.8
 LOT = 16

@@ -289,8 +289,8 @@ fun EcranOptions(depot: Depot, lecteur: Lecteur, aujourdhui: LocalDate, fermer: 
                         "Ces prières sont traditionnellement attribuées à sainte Brigitte de Suède. Des « promesses » leur sont souvent " +
                             "attachées ; en 1954, le Saint-Office a averti que leur origine surnaturelle n’est pas établie. " +
                             "Elles ne sont donc pas reproduites ici.\n\n" +
-                            "Voix de synthèse Piper. Claire : corpus SIWIS (CC BY 4.0). Anne et Jean : corpus UPMC (CC BY-SA 4.0). " +
-                            "Paul : corpus CSS10, lectures LibriVox (CC0).",
+                            "Voix de synthèse : modèle Kyutai TTS 1.6B (CC BY 4.0), d’après des lecteurs français du corpus CML-TTS, " +
+                            "issu des livres audio LibriVox (CC BY 4.0). Les prénoms sont fictifs.",
                         style = MaterialTheme.typography.bodyMedium,
                     )
                 }

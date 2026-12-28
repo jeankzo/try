@@ -30,5 +30,5 @@ Après une modification, régénérer l'audio avec `outils/generer_audio.py` (mo
 - Textes : version française courante de ces prières traditionnelles, relevée sur
   [etoilenotredame.org](https://www.etoilenotredame.org/pdf/revelations-de-sainte-brigitte),
   avec corrections de coquilles, de ponctuation et de majuscules. Date d'édition non indiquée par la source.
-- Voix : [Piper](https://huggingface.co/rhasspy/piper-voices). Claire : corpus SIWIS (CC BY 4.0).
-  Anne et Jean : corpus UPMC (CC BY-SA 4.0). Paul : corpus CSS10 (CC0).
+- Voix de synthèse : [Kyutai TTS 1.6B](https://huggingface.co/kyutai/tts-1.6b-en_fr) (CC BY 4.0), d'après des lecteurs
+  français du corpus [CML-TTS](https://openslr.org/146/), issu de LibriVox (CC BY 4.0). Les prénoms sont fictifs.

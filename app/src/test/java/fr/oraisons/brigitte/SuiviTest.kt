@@ -85,7 +85,7 @@ class SuiviTest {
         d.basculer(debut.plusDays(2), debut.plusDays(5))
         d.basculer(debut.plusDays(6), debut.plusDays(5)) // futur : ignoré
         d.commencer(Variante.UN_AN, debut.plusDays(5), false, debut.plusDays(5))
-        d.modifier { it.copy(rappel = 480, voix = Voix.PIERRE, feminin = false) }
+        d.modifier { it.copy(rappel = 480, voix = Voix.BENOIT, feminin = false) }
         assertEquals(jours(5) - debut.plusDays(2), d.etat.parcours.getValue(Variante.DOUZE_ANS).jours)
         assertEquals(d.etat, Depot(c).etat)
         assertEquals(d.etat, Etat.depuisJson(d.etat.versJson()))
@@ -161,8 +161,8 @@ class SuiviTest {
 
     @Test fun positionAudioConservee() {
         val c = RuntimeEnvironment.getApplication()
-        Reprises(c).noter(Variante.UN_AN, Position(5, 12_345, "SIWIS"))
-        assertEquals(Position(5, 12_345, "SIWIS"), Reprises(c).lire(Variante.UN_AN))
+        Reprises(c).noter(Variante.UN_AN, Position(5, 12_345, "CECILE"))
+        assertEquals(Position(5, 12_345, "CECILE"), Reprises(c).lire(Variante.UN_AN))
         assertEquals(null, Reprises(c).lire(Variante.DOUZE_ANS))
         Reprises(c).oublier(Variante.UN_AN)
         assertEquals(null, Reprises(c).lire(Variante.UN_AN))
