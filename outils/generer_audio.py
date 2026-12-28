@@ -16,12 +16,13 @@ from pathlib import Path
 
 RACINE = Path(__file__).resolve().parent.parent
 ASSETS = RACINE / "app/src/main/assets"
-# identifiant dans l'application : voix de référence CML-TTS
+# identifiant dans l'application : voix de référence CML-TTS, lenteur donnée au modèle
+# (au-delà de 0.5 il hache les phrases), étirement final du son sans changer la hauteur.
 VOIX = {
-    "cecile": "3267_1902_000075-0001",
-    "helene": "6318_7016_000027-0002",
-    "etienne": "4482_3103_000063-0001",
-    "benoit": "9834_9697_000150-0003",
+    "cecile": ("3267_1902_000075-0001", 0.3, 0.92),
+    "helene": ("6318_7016_000027-0002", 0.3, 0.96),
+    "etienne": ("4482_3103_000063-0001", 0.3, 0.92),
+    "benoit": ("9834_9697_000150-0003", 0.0, 1.0),
 }
 FREQUENCE = 24000
 SILENCE_PARAGRAPHE, SILENCE_FIN = 0.9, 1.8
@@ -50,7 +51,9 @@ def paragraphes(nom, textes):
         textes = [f'{textes[0]} <break time="0.8s"/> {textes[1]}'] + textes[2:]
     for i, t in enumerate(textes):
         t = t.replace("« ", "").replace(" »", "").replace("«", "").replace("»", "").replace("’", "'")
-        yield f"{nom}-{i}", re.sub(r"\s+([!?;:])", r"\1", t)
+        t = re.sub(r"\s+([!?;:])", r"\1", t)
+        # Une respiration à chaque fin de phrase.
+        yield f"{nom}-{i}", re.sub(r"([.;!?]) (?!<)", r'\1 <break time="0.4s"/> ', t)
 
 
 def synthetiser(travail, voix, a_faire):
@@ -60,8 +63,8 @@ def synthetiser(travail, voix, a_faire):
     from moshi.models.tts import TTSModel
     torch.manual_seed(int(os.environ.get("GRAINE", "1")))
     m = TTSModel.from_checkpoint_info(CheckpointInfo.from_hf_repo("kyutai/tts-1.6b-en_fr"),
-                                      n_q=32, temp=0.6, device="cpu", dtype=torch.bfloat16)
-    ref = m.make_condition_attributes([m.get_voice_path(f"cml-tts/fr/{VOIX[voix]}_enhanced.wav")], 2.0)
+                                      n_q=32, temp=0.6, padding_bonus=VOIX[voix][1], device="cpu", dtype=torch.bfloat16)
+    ref = m.make_condition_attributes([m.get_voice_path(f"cml-tts/fr/{VOIX[voix][0]}_enhanced.wav")], 2.0)
     a_faire = sorted(a_faire, key=lambda x: len(x[1]))
     for d in range(0, len(a_faire), LOT):
         lot = a_faire[d:d + LOT]
@@ -87,7 +90,7 @@ def assembler(travail, voix, liste):
         filtres = "".join(
             f"[{i}]{bord},areverse,{bord},areverse,"
             f"apad=pad_dur={SILENCE_PARAGRAPHE if i < len(parts) - 1 else SILENCE_FIN}[p{i}];" for i in range(len(parts)))
-        filtres += "".join(f"[p{i}]" for i in range(len(parts))) + f"concat=n={len(parts)}:v=0:a=1,loudnorm=I=-19:TP=-2"
+        filtres += "".join(f"[p{i}]" for i in range(len(parts))) + f"concat=n={len(parts)}:v=0:a=1,rubberband=tempo={VOIX[voix][2]},loudnorm=I=-19:TP=-2"
         subprocess.run(["ffmpeg", "-loglevel", "error", "-y", *entrees, "-filter_complex", filtres,
                         "-ar", "48000", "-ac", "1", "-c:a", "libopus", "-b:a", "40k", str(sortie / f"{nom}.ogg")], check=True)
 
