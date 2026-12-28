@@ -115,4 +115,56 @@ class SuiviTest {
                 c.assets.openFd(fichierAudio(v, e.cle, feminin)).use { assertTrue(it.length > 5000) }
         }
     }
+
+    @Test fun prieresAuVouvoiement() {
+        val pater = Prieres(RuntimeEnvironment.getApplication()).etapes(Variante.UN_AN, true).first { it.cle == "pater" }
+        assertTrue(pater.paragraphes[0].startsWith("Notre Père, qui êtes aux cieux"))
+        assertTrue(pater.paragraphes[1].startsWith("Donnez-nous aujourd’hui notre pain de chaque jour"))
+    }
+
+    @Test fun marquePageParVarianteEtConserve() {
+        val c = RuntimeEnvironment.getApplication()
+        val d = Depot(c)
+        d.commencer(Variante.UN_AN, debut, false, debut)
+        d.modifier { it.marquer(17) }
+        d.commencer(Variante.DOUZE_ANS, debut, false, debut)
+        d.modifier { it.marquer(4) }
+        assertEquals(mapOf(Variante.UN_AN to 17, Variante.DOUZE_ANS to 4), Depot(c).etat.marquePages)
+        d.modifier { it.marquer(null) }
+        assertEquals(mapOf(Variante.UN_AN to 17), Depot(c).etat.marquePages)
+    }
+
+    @Test fun sauvegardeDeLaVersion1Relue() {
+        val e = Etat.depuisJson(
+            """{"format":1,"variante":"UN_AN","parcours":{"UN_AN":{"debut":"2026-01-15","jours":["2026-01-15"]}},
+            "voix":"GILLES","vitesse":1.3,"tailleTexte":20,"feminin":true,"apparence":"SYSTEME"}""",
+        )
+        assertEquals(setOf(debut), e.parcours.getValue(Variante.UN_AN).jours)
+        assertTrue(e.marquePages.isEmpty())
+        assertEquals(1.3f, e.vitesse)
+    }
+
+    @Test fun vitesseJusquaUnEtDemi() {
+        val e = Etat(vitesse = 1.5f)
+        assertEquals(1.5f, Etat.depuisJson(e.versJson()).vitesse)
+    }
+
+    @Test fun nomsPrecis() {
+        val c = RuntimeEnvironment.getApplication()
+        val an = Prieres(c).etapes(Variante.UN_AN, true)
+        val douze = Prieres(c).etapes(Variante.DOUZE_ANS, true)
+        assertEquals("Notre Père (avant « Sixième oraison »)", nomPrecis(an, 15))
+        assertEquals("Je vous salue Marie (après « 7. Le côté transpercé »)", nomPrecis(douze, 21))
+        assertEquals("Première oraison", nomPrecis(an, 2))
+        assertEquals(45, an.indices.map { nomPrecis(an, it) }.toSet().size)
+    }
+
+    @Test fun positionAudioConservee() {
+        val c = RuntimeEnvironment.getApplication()
+        Reprises(c).noter(Variante.UN_AN, Position(5, 12_345, "SIWIS"))
+        assertEquals(Position(5, 12_345, "SIWIS"), Reprises(c).lire(Variante.UN_AN))
+        assertEquals(null, Reprises(c).lire(Variante.DOUZE_ANS))
+        Reprises(c).oublier(Variante.UN_AN)
+        assertEquals(null, Reprises(c).lire(Variante.UN_AN))
+    }
 }

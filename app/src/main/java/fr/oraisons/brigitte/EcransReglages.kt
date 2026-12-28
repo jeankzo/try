@@ -222,7 +222,7 @@ fun EcranOptions(depot: Depot, lecteur: Lecteur, aujourdhui: LocalDate, fermer: 
                             depot.modifier { it.copy(vitesse = arrondi) }
                             lecteur.vitesse(arrondi)
                         },
-                        Modifier.semantics { contentDescription = "Vitesse de lecture" }, valueRange = .7f..1.3f, steps = 5,
+                        Modifier.semantics { contentDescription = "Vitesse de lecture" }, valueRange = VITESSE_MIN..VITESSE_MAX, steps = 7,
                     )
                 }
                 HorizontalDivider()

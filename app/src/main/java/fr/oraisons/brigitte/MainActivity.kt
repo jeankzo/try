@@ -151,6 +151,7 @@ fun Application(depot: Depot, lecteur: Lecteur, dateFixe: LocalDate? = null) {
             lecteur.arreter()
             depot.modifier { it.copy(feminin = feminin) }
             depot.commencer(v, debut, dejaPries, aujourdhui)
+            lecteur.oublier(v)
             preparer = null; options = false; onglet = Onglet.PRIERE
         }
         return
@@ -182,7 +183,7 @@ fun Application(depot: Depot, lecteur: Lecteur, dateFixe: LocalDate? = null) {
     ) { marges ->
         Box(Modifier.padding(marges)) {
             when (onglet) {
-                Onglet.PRIERE -> EcranPriere(etapes, etat, parcours, lecteur, aujourdhui) { depot.basculer(aujourdhui, aujourdhui) }
+                Onglet.PRIERE -> EcranPriere(etapes, etat, parcours, lecteur, aujourdhui, depot::modifier) { depot.basculer(aujourdhui, aujourdhui) }
                 Onglet.CALENDRIER -> EcranCalendrier(variante, parcours, aujourdhui) { depot.basculer(it, aujourdhui) }
                 Onglet.AVANCEE -> EcranAvancee(variante, parcours, aujourdhui)
             }

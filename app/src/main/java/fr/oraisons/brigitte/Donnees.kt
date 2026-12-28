@@ -29,6 +29,8 @@ data class Etat(
     val apparence: Apparence = Apparence.SYSTEME,
     /** Minutes depuis minuit, ou null si aucun rappel. */
     val rappel: Int? = null,
+    /** Marque-page : numéro de l'étape où la personne s'est arrêtée, pour chaque variante. */
+    val marquePages: Map<Variante, Int> = emptyMap(),
 ) {
     fun versJson(): String = JSONObject().apply {
         put("format", 1)
@@ -41,6 +43,7 @@ data class Etat(
         })
         put("voix", voix.name); put("vitesse", vitesse.toDouble()); put("tailleTexte", tailleTexte)
         put("feminin", feminin); put("apparence", apparence.name); put("rappel", rappel)
+        put("marquePages", JSONObject().apply { marquePages.forEach { (v, i) -> put(v.name, i) } })
     }.toString(1)
 
     companion object {
@@ -62,11 +65,15 @@ data class Etat(
             return Etat(
                 variante, parcours,
                 Voix.entries.find { it.name == o.optString("voix") } ?: Voix.SIWIS,
-                o.optDouble("vitesse", 1.0).toFloat().coerceIn(.7f, 1.3f),
+                o.optDouble("vitesse", 1.0).toFloat().coerceIn(VITESSE_MIN, VITESSE_MAX),
                 o.optInt("tailleTexte", 20).coerceIn(16, 34),
                 o.optBoolean("feminin", true),
                 Apparence.entries.find { it.name == o.optString("apparence") } ?: Apparence.SYSTEME,
                 if (o.has("rappel")) o.getInt("rappel").coerceIn(0, 1439) else null,
+                // Absent des sauvegardes de la version 1.0.
+                o.optJSONObject("marquePages")?.let { m ->
+                    m.keys().asSequence().associate { Variante.valueOf(it) to m.getInt(it) }
+                } ?: emptyMap(),
             )
         }
     }
@@ -106,7 +113,7 @@ class Depot(contexte: Context) {
     fun commencer(v: Variante, debut: LocalDate, dejaPries: Boolean, aujourdhui: LocalDate) = modifier { e ->
         val fin = minOf(aujourdhui, dernierJour(debut, v).plusDays(1))
         val jours = if (dejaPries) generateSequence(debut) { it.plusDays(1) }.takeWhile { it < fin }.toSet() else emptySet()
-        e.copy(variante = v, parcours = e.parcours + (v to Parcours(debut, jours)))
+        e.copy(variante = v, parcours = e.parcours + (v to Parcours(debut, jours)), marquePages = e.marquePages - v)
     }
 
     /** Coche ou décoche un jour. Sans effet hors du parcours ou dans le futur. */
@@ -118,9 +125,28 @@ class Depot(contexte: Context) {
     }
 }
 
+/** Pose le marque-page sur cette étape, ou l'efface (`null`). */
+fun Etat.marquer(etape: Int?): Etat {
+    val v = variante ?: return this
+    return copy(marquePages = if (etape == null) marquePages - v else marquePages + (v to etape))
+}
+
+const val VITESSE_MIN = .7f
+const val VITESSE_MAX = 1.5f
+
 data class Etape(val cle: String, val titre: String, val paragraphes: List<String>) {
     /** Le Notre Père et le Je vous salue Marie, répétés, sont affichés plus discrètement. */
     val commune get() = cle == "pater" || cle == "ave"
+}
+
+/** Nom sans ambiguïté : le Notre Père et le Je vous salue Marie reviennent plusieurs fois. */
+fun nomPrecis(etapes: List<Etape>, i: Int): String {
+    val e = etapes[i]
+    if (!e.commune) return e.titre
+    // Avant chaque oraison (1 an), ou après chaque offrande (12 ans).
+    val apres = !etapes[0].commune
+    val voisine = if (apres) etapes.subList(0, i).last { !it.commune } else etapes.subList(i, etapes.size).first { !it.commune }
+    return "${e.titre} (${if (apres) "après" else "avant"} « ${voisine.titre} »)"
 }
 
 class Prieres(private val contexte: Context) {

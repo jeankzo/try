@@ -88,4 +88,22 @@ class EcransTest {
         regle.onNodeWithText("Avancée").performClick(); capture("8-avancee-sombre")
         assertEquals(1, regle.onAllNodesWithText("13 mai 2035").fetchSemanticsNodes().size)
     }
+
+    @Test fun marquePageRepriseEtVitesse() {
+        val d = entame(Variante.UN_AN, LocalDate.of(2026, 9, 3))
+        Reprises(c).noter(Variante.UN_AN, Position(17, 8000, d.etat.voix.name))
+        lancer(d)
+        regle.onNodeWithText("En pause : Sixième oraison").assertExists()
+        regle.onNodeWithContentDescription("Reprendre l’écoute").assertExists()
+        regle.onNode(hasScrollToIndexAction()).performScrollToIndex(14)
+        regle.onNodeWithContentDescription("Poser le marque-page : Cinquième oraison").performClick()
+        assertEquals(14, d.etat.marquePages[Variante.UN_AN])
+        capture("9-marque-page")
+        regle.onNodeWithText("Effacer").performClick()
+        assertTrue(d.etat.marquePages.isEmpty())
+        regle.onNodeWithText("Y aller").assertDoesNotExist()
+        regle.onNodeWithContentDescription("Vitesse de lecture, x1,0").performClick()
+        regle.onNodeWithText("x1,5").performClick()
+        assertEquals(1.5f, d.etat.vitesse)
+    }
 }
