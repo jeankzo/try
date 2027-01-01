@@ -135,6 +135,9 @@ class SuiviTest {
             }
             assertEquals(16, an.count { !it.commune })
             assertEquals(listOf("o15", "fin"), an.takeLast(2).map { it.cle })
+            assertEquals("Prière finale", an.last().titre)
+            assertTrue(an.last().paragraphes.single().startsWith("Par cette amère Passion"))
+            assertFalse(an[44].paragraphes.any { "Par cette amère Passion" in it })
             assertEquals(8, douze.count { !it.commune })
             assertFalse((an + douze).any { e -> e.paragraphes.any { '{' in it || '|' in it } })
             for (v in Voix.entries) for (e in an + douze)
