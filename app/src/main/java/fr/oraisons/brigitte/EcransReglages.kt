@@ -248,7 +248,7 @@ fun EcranOptions(depot: Depot, lecteur: Lecteur, aujourdhui: LocalDate, fermer: 
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Text(
-                            e.rappel?.let { "Vers %d h %02d, si le jour n’est pas encore coché".format(it / 60, it % 60) } ?: "Aucun rappel",
+                            e.rappel?.let { "Vers %d h %02d. La notification reste affichée jusqu’à ce que le jour soit coché.".format(it / 60, it % 60) } ?: "Aucun rappel",
                             Modifier.weight(1f),
                         )
                         Switch(e.rappel != null, null)

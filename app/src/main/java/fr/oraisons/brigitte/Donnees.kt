@@ -111,7 +111,7 @@ class Depot(contexte: Context) {
     }
 
     fun commencer(v: Variante, debut: LocalDate, dejaPries: Boolean, aujourdhui: LocalDate) = modifier { e ->
-        val fin = minOf(aujourdhui, dernierJour(debut, v).plusDays(1))
+        val fin = minOf(aujourdhui, debut.plusDays(totalJours(debut, v).toLong()))
         val jours = if (dejaPries) generateSequence(debut) { it.plusDays(1) }.takeWhile { it < fin }.toSet() else emptySet()
         e.copy(variante = v, parcours = e.parcours + (v to Parcours(debut, jours)), marquePages = e.marquePages - v)
     }

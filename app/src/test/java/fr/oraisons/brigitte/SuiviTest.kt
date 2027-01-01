@@ -20,40 +20,59 @@ class SuiviTest {
     private fun jours(n: Int, d: LocalDate = debut) = (0 until n).map { d.plusDays(it.toLong()) }.toSet()
 
     @Test fun durees() {
-        assertEquals(LocalDate.of(2027, 1, 14), dernierJour(debut, Variante.UN_AN))
-        assertEquals(LocalDate.of(2038, 1, 14), dernierJour(debut, Variante.DOUZE_ANS))
-        assertEquals(365, bilan(Parcours(debut), Variante.UN_AN, debut).totalJours)
-        assertEquals(4383, bilan(Parcours(debut), Variante.DOUZE_ANS, debut).totalJours)
-        // Une année qui contient un 29 février.
-        assertEquals(366, bilan(Parcours(LocalDate.of(2028, 1, 1)), Variante.UN_AN, LocalDate.of(2028, 1, 1)).totalJours)
+        fun b(d: LocalDate, v: Variante) = bilan(Parcours(d), v, d)
+        assertEquals(LocalDate.of(2027, 1, 14), b(debut, Variante.UN_AN).dernierJour)
+        assertEquals(LocalDate.of(2038, 1, 14), b(debut, Variante.DOUZE_ANS).dernierJour)
+        assertEquals(365, b(debut, Variante.UN_AN).joursRestants)
+        assertEquals(4383, b(debut, Variante.DOUZE_ANS).joursRestants)
+        // Toujours 365 jours, même avec un 29 février.
+        assertEquals(365, b(LocalDate.of(2028, 1, 1), Variante.UN_AN).totalJours)
+        assertEquals("1 an", b(debut, Variante.UN_AN).restant.enFrancais())
     }
 
-    @Test fun unJourManqueNeRepoussePasLaFin() {
+    @Test fun unJourManqueRepousseLaFinPuisSeCorrige() {
         val jour = debut.plusDays(9)
+        val trou = debut.plusDays(4)
         val complet = bilan(Parcours(debut, jours(10)), Variante.UN_AN, jour)
-        val troue = bilan(Parcours(debut, jours(10) - debut.plusDays(4)), Variante.UN_AN, jour)
-        assertEquals(complet.dernierJour, troue.dernierJour)
-        assertEquals(complet.joursRestants, troue.joursRestants)
-        assertEquals(0, complet.joursManques)
+        val p = Parcours(debut, jours(10) - trou)
+        val troue = bilan(p, Variante.UN_AN, jour)
+        assertEquals(LocalDate.of(2027, 1, 14), complet.dernierJour)
+        assertEquals(LocalDate.of(2027, 1, 15), troue.dernierJour)
+        assertEquals(355, complet.joursRestants)
+        assertEquals(356, troue.joursRestants)
         assertEquals(1, troue.joursManques)
-        assertEquals(9, troue.joursPries)
+        assertTrue(manque(p, troue, trou, jour))
+        assertFalse(manque(p, troue, debut, jour))
+        assertTrue(peutCocher(p, Variante.UN_AN, trou, jour))
+        assertEquals(complet, bilan(p.copy(jours = p.jours + trou), Variante.UN_AN, jour))
     }
 
     @Test fun aujourdhuiNonCocheNEstPasManque() {
-        val b = bilan(Parcours(debut, jours(3)), Variante.UN_AN, debut.plusDays(3))
+        val p = Parcours(debut, jours(3))
+        val b = bilan(p, Variante.UN_AN, debut.plusDays(3))
         assertEquals(0, b.joursManques)
-        assertEquals(3, b.joursEcoules)
         assertEquals(362, b.joursRestants)
+        assertFalse(manque(p, b, debut.plusDays(3), debut.plusDays(3)))
+        assertFalse(manque(p, b, debut.minusDays(1), debut.plusDays(3)))
     }
 
     @Test fun finDuParcours() {
-        val p = Parcours(debut, jours(365))
-        assertTrue(bilan(p, Variante.UN_AN, dernierJour(debut, Variante.UN_AN)).termine)
-        val apres = bilan(p.copy(jours = jours(364)), Variante.UN_AN, LocalDate.of(2028, 5, 1))
-        assertTrue(apres.termine)
-        assertEquals(1, apres.joursManques)
-        assertEquals(0, apres.joursRestants)
-        assertFalse(bilan(Parcours(debut, jours(364)), Variante.UN_AN, dernierJour(debut, Variante.UN_AN)).termine)
+        val dernier = debut.plusDays(364)
+        assertTrue(bilan(Parcours(debut, jours(365)), Variante.UN_AN, dernier).termine)
+        // Un jour manqué : le parcours continue le lendemain et s'achève alors.
+        val troue = Parcours(debut, jours(365) - debut)
+        assertFalse(bilan(troue, Variante.UN_AN, dernier).termine)
+        assertTrue(peutCocher(troue, Variante.UN_AN, dernier.plusDays(1), dernier.plusDays(1)))
+        val fini = troue.copy(jours = troue.jours + dernier.plusDays(1))
+        val plusTard = LocalDate.of(2028, 5, 1)
+        val b = bilan(fini, Variante.UN_AN, plusTard)
+        assertTrue(b.termine)
+        assertEquals(dernier.plusDays(1), b.dernierJour)
+        assertEquals(1, b.joursManques)
+        // Après la fin, aucun jour n'est manquant ni à cocher, mais on peut encore décocher.
+        assertFalse(manque(fini, b, dernier.plusDays(5), plusTard))
+        assertFalse(peutCocher(fini, Variante.UN_AN, dernier.plusDays(5), plusTard))
+        assertTrue(peutCocher(fini, Variante.UN_AN, dernier, plusTard))
     }
 
     @Test fun joursCochables() {
@@ -61,7 +80,13 @@ class SuiviTest {
         assertFalse(peutCocher(p, Variante.UN_AN, debut.minusDays(1), debut))
         assertTrue(peutCocher(p, Variante.UN_AN, debut, debut))
         assertFalse(peutCocher(p, Variante.UN_AN, debut.plusDays(1), debut))
-        assertFalse(peutCocher(p, Variante.UN_AN, debut.plusYears(1), debut.plusYears(2)))
+    }
+
+    @Test fun periodesJusquALaFinRepoussee() {
+        val sans = periodes(Parcours(debut), Variante.UN_AN, debut.plusDays(364))
+        assertEquals(12, sans.size)
+        val avec = periodes(Parcours(debut), Variante.UN_AN, debut.plusDays(366))
+        assertEquals(Triple("Mois 13", LocalDate.of(2027, 1, 15), LocalDate.of(2027, 1, 17)), avec.last())
     }
 
     @Test fun dureesEnFrancais() {
@@ -108,7 +133,8 @@ class SuiviTest {
                 assertEquals(n, l.count { it.cle == "pater" })
                 assertEquals(n, l.count { it.cle == "ave" })
             }
-            assertEquals(15, an.count { !it.commune })
+            assertEquals(16, an.count { !it.commune })
+            assertEquals(listOf("o15", "fin"), an.takeLast(2).map { it.cle })
             assertEquals(8, douze.count { !it.commune })
             assertFalse((an + douze).any { e -> e.paragraphes.any { '{' in it || '|' in it } })
             for (v in Voix.entries) for (e in an + douze)
@@ -156,7 +182,7 @@ class SuiviTest {
         assertEquals("Notre Père (avant « Sixième oraison »)", nomPrecis(an, 15))
         assertEquals("Je vous salue Marie (après « 7. Le côté transpercé »)", nomPrecis(douze, 21))
         assertEquals("Première oraison", nomPrecis(an, 2))
-        assertEquals(45, an.indices.map { nomPrecis(an, it) }.toSet().size)
+        assertEquals(46, an.indices.map { nomPrecis(an, it) }.toSet().size)
     }
 
     @Test fun positionAudioConservee() {

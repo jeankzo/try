@@ -20,6 +20,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -43,6 +44,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -65,12 +67,13 @@ private fun Page(contenu: @Composable () -> Unit) = Box(Modifier.fillMaxSize(), 
 
 @Composable
 fun EcranCalendrier(v: Variante, p: Parcours, aujourdhui: LocalDate, basculer: (LocalDate) -> Unit) {
-    val fin = dernierJour(p.debut, v)
+    val b = bilan(p, v, aujourdhui)
+    val fin = b.dernierJour
     val premierMois = YearMonth.from(p.debut)
     val dernierMois = YearMonth.from(fin)
     val moisCourant = YearMonth.from(aujourdhui).coerceIn(premierMois, dernierMois)
     var texteMois by rememberSaveable(v, p.debut) { mutableStateOf(moisCourant.toString()) }
-    val mois = YearMonth.parse(texteMois)
+    val mois = YearMonth.parse(texteMois).coerceIn(premierMois, dernierMois)
 
     Page {
         if (peutCocher(p, v, aujourdhui, aujourdhui)) {
@@ -105,7 +108,7 @@ fun EcranCalendrier(v: Variante, p: Parcours, aujourdhui: LocalDate, basculer: (
             cases.chunked(7).forEach { semaine ->
                 Row {
                     semaine.forEach { j ->
-                        Box(Modifier.weight(1f)) { if (j != null) CaseJour(j, p, v, aujourdhui) { basculer(j) } }
+                        Box(Modifier.weight(1f)) { if (j != null) CaseJour(j, p, v, b, aujourdhui) { basculer(j) } }
                     }
                     repeat(7 - semaine.size) { Box(Modifier.weight(1f)) }
                 }
@@ -116,30 +119,37 @@ fun EcranCalendrier(v: Variante, p: Parcours, aujourdhui: LocalDate, basculer: (
                 "Touchez un jour pour le cocher ou le décocher.",
             color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium,
         )
+        if (b.joursManques > 0) Text(
+            "En rouge : ${pluriel(b.joursManques, if (b.joursManques > 1) "jours manquants" else "jour manquant")} depuis le début. " +
+                "Chacun repousse la fin d’un jour. Si vous aviez prié ce jour-là, touchez-le pour le cocher.",
+            color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium,
+        )
         if (mois != moisCourant) TextButton({ texteMois = moisCourant.toString() }) { Text("Revenir au mois en cours") }
     }
 }
 
 @Composable
-private fun CaseJour(j: LocalDate, p: Parcours, v: Variante, aujourdhui: LocalDate, basculer: () -> Unit) {
+private fun CaseJour(j: LocalDate, p: Parcours, v: Variante, b: Bilan, aujourdhui: LocalDate, basculer: () -> Unit) {
     val possible = peutCocher(p, v, j, aujourdhui)
     val prie = possible && j in p.jours
+    val manque = manque(p, b, j, aujourdhui)
     val c = MaterialTheme.colorScheme
     Box(
         Modifier.fillMaxWidth().aspectRatio(1f).padding(2.dp).clip(CircleShape)
-            .background(if (prie) c.primary else Color.Transparent)
+            .background(when { prie -> c.primary; manque -> c.error; else -> Color.Transparent })
             .then(if (j == aujourdhui) Modifier.border(2.dp, c.secondary, CircleShape) else Modifier)
             .toggleable(prie, enabled = possible, role = Role.Checkbox) { basculer() }
-            .semantics { contentDescription = j.enFrancais() },
+            .semantics { contentDescription = j.enFrancais(); if (manque) stateDescription = "Jour manquant" },
         Alignment.Center,
     ) {
         Column(Modifier.clearAndSetSemantics { }, horizontalAlignment = Alignment.CenterHorizontally) {
             Text(
                 "${j.dayOfMonth}",
-                color = when { prie -> c.onPrimary; possible -> c.onSurface; else -> c.outline.copy(alpha = .6f) },
+                color = when { prie -> c.onPrimary; manque -> c.onError; possible -> c.onSurface; else -> c.outline.copy(alpha = .6f) },
                 fontWeight = if (j == aujourdhui) FontWeight.Bold else null,
             )
             if (prie) Icon(Icons.Default.Check, null, Modifier.width(14.dp).aspectRatio(1f), tint = c.onPrimary)
+            else if (manque) Icon(Icons.Default.Close, null, Modifier.width(14.dp).aspectRatio(1f), tint = c.onError)
         }
     }
 }
@@ -155,13 +165,13 @@ fun EcranAvancee(v: Variante, p: Parcours, aujourdhui: LocalDate) {
         } else {
             Column {
                 Text("Chemin parcouru", color = c.onSurfaceVariant)
-                Text(b.ecoule.enFrancais(), style = MaterialTheme.typography.headlineMedium, color = c.secondary)
+                Text(b.prie.enFrancais(), style = MaterialTheme.typography.headlineMedium, color = c.secondary)
             }
         }
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             LinearProgressIndicator({ b.fraction }, Modifier.fillMaxWidth().clearAndSetSemantics { }, drawStopIndicator = {})
             Row {
-                Text("${b.joursEcoules} jours sur ${b.totalJours}", Modifier.weight(1f))
+                Text("${pluriel(b.joursPries, "jour")} sur ${b.totalJours}", Modifier.weight(1f))
                 Text(String.format(Locale.FRENCH, "%.1f %%", b.fraction * 100))
             }
         }
@@ -169,13 +179,14 @@ fun EcranAvancee(v: Variante, p: Parcours, aujourdhui: LocalDate) {
             Column(Modifier.padding(16.dp), Arrangement.spacedBy(12.dp)) {
                 if (!b.termine) Ligne("Il reste", b.restant.enFrancais())
                 Ligne("Jours priés", "${b.joursPries}")
+                Ligne("Jours restants", "${b.joursRestants}")
                 Ligne("Jours manquants", "${b.joursManques}")
                 Ligne("Début", b.debut.enFrancais())
-                Ligne("Dernier jour", b.dernierJour.enFrancais())
+                Ligne(if (b.termine) "Dernier jour" else "Fin prévue", b.dernierJour.enFrancais())
             }
         }
         Text(if (v == Variante.UN_AN) "Mois par mois" else "Année par année", style = MaterialTheme.typography.titleLarge)
-        periodes(p, v).forEach { (nom, debut, suivant) ->
+        periodes(p, v, b.dernierJour).forEach { (nom, debut, suivant) ->
             val total = (suivant.toEpochDay() - debut.toEpochDay()).toInt()
             val pries = p.jours.count { it >= debut && it < suivant && it <= aujourdhui }
             val pasCommencee = debut > aujourdhui
@@ -199,8 +210,10 @@ private fun Ligne(nom: String, valeur: String) = Row {
     Text(valeur, Modifier.padding(start = 12.dp), textAlign = TextAlign.End, fontWeight = FontWeight.Medium)
 }
 
-/** Douze périodes comptées depuis la date de début : 12 mois, ou 12 années. */
-fun periodes(p: Parcours, v: Variante): List<Triple<String, LocalDate, LocalDate>> = (1L..12L).map { n ->
-    if (v == Variante.UN_AN) Triple("Mois $n", p.debut.plusMonths(n - 1), p.debut.plusMonths(n))
-    else Triple("Année $n", p.debut.plusYears(n - 1), p.debut.plusYears(n))
+/** Mois ou années comptés depuis la date de début, jusqu'à la fin prévue : il y en a plus de douze si des jours manquent. */
+fun periodes(p: Parcours, v: Variante, fin: LocalDate): List<Triple<String, LocalDate, LocalDate>> {
+    fun bord(n: Long) = if (v == Variante.UN_AN) p.debut.plusMonths(n) else p.debut.plusYears(n)
+    return generateSequence(1L) { it + 1 }.takeWhile { bord(it - 1) <= fin }.map { n ->
+        Triple((if (v == Variante.UN_AN) "Mois " else "Année ") + n, bord(n - 1), minOf(bord(n), fin.plusDays(1)))
+    }.toList()
 }

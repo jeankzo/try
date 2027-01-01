@@ -60,6 +60,8 @@ class MainActivity : ComponentActivity() {
         val depot = (application as App).depot
         Rappel.programmer(this, depot.etat.rappel)
         setContent {
+            // La notification disparaît dès que le jour est coché, et son compte suit le calendrier.
+            LaunchedEffect(depot.etat) { Rappel.actualiser(this@MainActivity, depot.etat) }
             val sombre = estSombre(depot.etat.apparence)
             LaunchedEffect(sombre) {
                 WindowCompat.getInsetsController(window, window.decorView).run {
@@ -89,6 +91,7 @@ private val Clair = lightColorScheme(
     secondaryContainer = Color(0xFFEBDDB9), onSecondaryContainer = Color(0xFF3B2B08),
     background = Color(0xFFF7F2E8), onBackground = Color(0xFF26231D),
     surface = Color(0xFFF7F2E8), onSurface = Color(0xFF26231D),
+    error = Color(0xFFB3261E), onError = Color.White,
     surfaceVariant = Color(0xFFE9E2D2), onSurfaceVariant = Color(0xFF585244),
     surfaceContainer = Color(0xFFEFE8DA), surfaceContainerLow = Color(0xFFFCF9F2),
     surfaceContainerHigh = Color(0xFFEFE8DA), surfaceContainerHighest = Color(0xFFE9E2D2),
@@ -101,6 +104,7 @@ private val Sombre = darkColorScheme(
     secondaryContainer = Color(0xFF4E3F1C), onSecondaryContainer = Color(0xFFF3E3BB),
     background = Color(0xFF16181F), onBackground = Color(0xFFE6E1D6),
     surface = Color(0xFF16181F), onSurface = Color(0xFFE6E1D6),
+    error = Color(0xFFE5645A), onError = Color(0xFF2B0504),
     surfaceVariant = Color(0xFF2C2F39), onSurfaceVariant = Color(0xFFB9B4A8),
     surfaceContainer = Color(0xFF1E212A), surfaceContainerLow = Color(0xFF1E212A),
     surfaceContainerHigh = Color(0xFF272A34), surfaceContainerHighest = Color(0xFF2C2F39),

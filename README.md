@@ -6,7 +6,8 @@ Application Android en français pour accompagner la prière quotidienne :
 - **Les 7 prières du Précieux Sang**, chaque jour pendant 12 ans.
 
 Trois onglets : le texte (à lire ou à écouter), le calendrier à cocher et l'avancée.
-Un jour non coché est compté comme manquant ; il ne repousse pas la fin et ne remet rien à zéro.
+Un jour passé non coché apparaît en rouge et repousse la fin d'un jour ; on peut le cocher après coup.
+Le rappel quotidien reste affiché jusqu'à ce que le jour soit coché.
 Tout reste sur le téléphone : ni compte, ni Internet, ni publicité.
 
 ## Construire

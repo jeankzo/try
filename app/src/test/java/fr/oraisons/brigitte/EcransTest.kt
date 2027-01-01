@@ -3,6 +3,9 @@ package fr.oraisons.brigitte
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import androidx.activity.ComponentActivity
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
@@ -54,7 +57,7 @@ class EcransTest {
         capture("1-depart")
         regle.onNodeWithText("Commencer").performScrollTo().performClick()
         assertEquals(Variante.UN_AN, d.etat.variante)
-        regle.onNode(hasScrollToIndexAction()).performScrollToIndex(45)
+        regle.onNode(hasScrollToIndexAction()).performScrollToIndex(46)
         regle.onNodeWithText("J’ai prié aujourd’hui").performClick()
         assertTrue(jour in d.etat.parcours.getValue(Variante.UN_AN).jours)
         regle.onNodeWithText("Calendrier").performClick()
@@ -77,16 +80,29 @@ class EcransTest {
         regle.onNodeWithContentDescription("Mois précédent").performClick()
         regle.onNodeWithText("Novembre 2026").assertExists()
         regle.onNodeWithText("Avancée").performClick(); capture("4-avancee")
-        regle.onNodeWithText("2 septembre 2027").assertExists()
+        regle.onNodeWithText("4 septembre 2027").assertExists() // 364 jours plus tard, et deux jours manquants
         regle.onNodeWithContentDescription("Options").performClick(); capture("5-options")
         regle.onNodeWithText("Les 7 prières du Précieux Sang (12\u00a0ans)").performScrollTo(); capture("6-options-bas")
+    }
+
+    @Test fun jourManquantEnRougePuisCorrige() {
+        val d = entame(Variante.UN_AN, LocalDate.of(2026, 9, 3))
+        lancer(d)
+        regle.onNodeWithText("Calendrier").performClick()
+        regle.onNodeWithText("En rouge : 2 jours manquants", substring = true).assertExists()
+        regle.onNodeWithContentDescription("17 décembre 2026")
+            .assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "Jour manquant"))
+            .assertIsOff().performClick().assertIsOn()
+        regle.onNodeWithText("En rouge : 1 jour manquant ", substring = true).assertExists()
+        assertTrue(LocalDate.of(2026, 12, 17) in d.etat.parcours.getValue(Variante.UN_AN).jours)
     }
 
     @Test fun ecransDouzeAnsSombre() {
         lancer(entame(Variante.DOUZE_ANS, LocalDate.of(2023, 5, 14)), sombre = true)
         capture("7-priere-sombre")
+        regle.onNodeWithText("Calendrier").performClick(); capture("7b-calendrier-sombre")
         regle.onNodeWithText("Avancée").performClick(); capture("8-avancee-sombre")
-        assertEquals(1, regle.onAllNodesWithText("13 mai 2035").fetchSemanticsNodes().size)
+        assertEquals(1, regle.onAllNodesWithText("15 mai 2035").fetchSemanticsNodes().size)
     }
 
     @Test fun marquePageRepriseEtVitesse() {

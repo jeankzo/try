@@ -9,46 +9,52 @@ enum class Variante(val titre: String, val duree: String, val annees: Long, val 
     DOUZE_ANS("Les 7 prières du Précieux Sang", "12\u00a0ans", 12, "7 offrandes du Précieux Sang, chacune suivie d’un Notre Père et d’un Je vous salue Marie."),
 }
 
-/** Un parcours : la date de fin est fixe. Un jour non coché manque, sans rien décaler. */
+/** Un parcours compte un nombre fixe de jours de prière : chaque jour manqué repousse la fin d'un jour. */
 data class Parcours(val debut: LocalDate, val jours: Set<LocalDate> = emptySet())
 
 data class Bilan(
     val debut: LocalDate,
+    /** Fin prévue si aucun autre jour ne manque, ou dernier jour prié si le parcours est terminé. */
     val dernierJour: LocalDate,
     val totalJours: Int,
     val joursPries: Int,
     /** Jours passés non cochés ; aujourd'hui n'est pas encore « manqué ». */
     val joursManques: Int,
-    val joursEcoules: Int,
+    /** Jours de prière encore à faire, celui d'aujourd'hui compris s'il n'est pas coché. */
     val joursRestants: Int,
-    val ecoule: Period,
+    val prie: Period,
     val restant: Period,
-    val termine: Boolean,
 ) {
-    val fraction get() = joursEcoules.toFloat() / totalJours
+    val termine get() = joursRestants == 0
+    val fraction get() = joursPries.toFloat() / totalJours
 }
 
-fun dernierJour(debut: LocalDate, v: Variante): LocalDate = debut.plusYears(v.annees).minusDays(1)
+fun totalJours(debut: LocalDate, v: Variante): Int =
+    if (v == Variante.UN_AN) 365 else ChronoUnit.DAYS.between(debut, debut.plusYears(v.annees)).toInt()
 
-/** Un jour est « écoulé » s'il est passé, ou si c'est aujourd'hui et qu'il est coché. */
 fun bilan(p: Parcours, v: Variante, aujourdhui: LocalDate): Bilan {
-    val fin = dernierJour(p.debut, v)
-    val lendemainFin = fin.plusDays(1)
-    val total = ChronoUnit.DAYS.between(p.debut, lendemainFin).toInt()
-    val pries = p.jours.count { it >= p.debut && it <= fin && it <= aujourdhui }
-    val borne = (if (aujourdhui in p.jours) aujourdhui.plusDays(1) else aujourdhui)
-        .coerceIn(p.debut, lendemainFin)
-    val ecoules = ChronoUnit.DAYS.between(p.debut, borne).toInt()
+    val total = totalJours(p.debut, v)
+    val pries = p.jours.filter { it >= p.debut && it <= aujourdhui }.sorted().take(total)
+    val restants = total - pries.size
+    // Premier jour qu'il reste à prier.
+    val prochain = if (aujourdhui in p.jours) aujourdhui.plusDays(1) else aujourdhui
+    val fin = if (restants == 0) pries.last() else prochain.plusDays(restants - 1L)
+    val passes = ChronoUnit.DAYS.between(p.debut, if (restants == 0) fin.plusDays(1) else prochain).toInt()
     return Bilan(
-        debut = p.debut, dernierJour = fin, totalJours = total, joursPries = pries,
-        joursManques = ecoules - pries, joursEcoules = ecoules, joursRestants = total - ecoules,
-        ecoule = Period.between(p.debut, borne), restant = Period.between(borne, lendemainFin),
-        termine = ecoules == total,
+        debut = p.debut, dernierJour = fin, totalJours = total, joursPries = pries.size,
+        joursManques = passes - pries.size, joursRestants = restants,
+        prie = Period.between(p.debut, p.debut.plusDays(pries.size.toLong())),
+        restant = if (restants == 0) Period.ZERO else Period.between(prochain, fin.plusDays(1)),
     )
 }
 
+/** Jour passé, non coché, qui repousse la fin. Il reste possible de le cocher après coup. */
+fun manque(p: Parcours, b: Bilan, jour: LocalDate, aujourdhui: LocalDate) =
+    jour >= p.debut && jour < aujourdhui && jour <= b.dernierJour && jour !in p.jours
+
+/** Une fois tous les jours faits, on peut encore décocher, mais plus rien ajouter. */
 fun peutCocher(p: Parcours, v: Variante, jour: LocalDate, aujourdhui: LocalDate) =
-    jour >= p.debut && jour <= aujourdhui && jour <= dernierJour(p.debut, v)
+    jour >= p.debut && jour <= aujourdhui && (jour in p.jours || !bilan(p, v, aujourdhui).termine)
 
 fun pluriel(n: Int, mot: String) = if (n < 2 || mot.endsWith("s")) "$n $mot" else "$n ${mot}s"
 
